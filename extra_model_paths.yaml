@@ -1,0 +1,23 @@
+# Models are served from the WAN 2.2 network volume (`9gof82m00o`), mounted at
+# /runpod-volume on RunPod serverless. The volume is a full self-contained
+# runpod-slim ComfyUI install; we only borrow its models/ tree — never re-baked
+# into the image. Keys match the folder names ComfyUI registers. Paths verified
+# by Phase-1 recon (serverless/worker-wan-i2v/volume-recon.md).
+#
+# The 2.6 canonical graph needs exactly:
+#   diffusion_models/wan2.2_i2v_high_noise_14B_fp16.safetensors  (UNETLoader, high)
+#   diffusion_models/wan2.2_i2v_low_noise_14B_fp16.safetensors   (UNETLoader, low)
+#   vae/Wan2_1_VAE_fp32.safetensors                              (VAELoader)
+#   text_encoders/umt5_xxl_fp16.safetensors                      (CLIPLoader)
+#   loras/DR34ML4Y_I2V_14B_{HIGH,LOW}_V2.safetensors             (@0.7 high+low)
+#   loras/wan2.2_i2v_A14b_{high,low}_noise_lora_rank64_lightx2v_4step_1022.safetensors (@1)
+#
+# NOTE: the RIFE flownet.pkl is NOT served from here — GACLove/ComfyUI-VFI resolves
+# it from its own pack dir / folder_paths.models_dir (the image's local /comfyui/models),
+# NOT via extra_model_paths. The Dockerfile bakes it at build time. See README.md.
+wan_volume:
+  base_path: /runpod-volume/runpod-slim/ComfyUI/models/
+  diffusion_models: diffusion_models
+  vae: vae
+  text_encoders: text_encoders
+  loras: loras
