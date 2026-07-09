@@ -39,12 +39,17 @@ RUN git clone --depth 1 https://github.com/GACLove/ComfyUI-VFI \
   && pip install --no-cache-dir -r /comfyui/custom_nodes/ComfyUI-VFI/requirements.txt
 
 # RIFE flownet.pkl is NOT committed in the pack — GACLove/ComfyUI-VFI downloads it on
-# FIRST USE. On a scale-to-zero worker that means a fragile network fetch during the
-# first cold render. Bake it at BUILD time instead (24.6 MB) via the pack's own
-# download script, so every worker already has it. verify_nodes.py fails the build if
-# it did not land — so a broken fetch fails HERE, not on the first production render.
-RUN python /comfyui/custom_nodes/ComfyUI-VFI/rife/download_rife.py \
-      /comfyui/custom_nodes/ComfyUI-VFI/rife/train_log
+# FIRST USE. Baking it at build via the pack's download_rife.py FAILED (try #1): the
+# RunPod builder hangs inside requests.get() on the HF Xet CDN redirect
+# (huggingface.co is reachable, but the us.aws.cdn.hf.co fetch stalls), so the step
+# never returns and the build times out — the log dies right after "Starting download"
+# with no progress, no error, no cleanup. pip/git/registry all have egress; only the HF
+# CDN download is the fragile link. So we COMMIT the 24.6 MB flownet.pkl next to this
+# Dockerfile — the EXACT file pulled from the WAN 2.2 volume's ComfyUI-VFI pack (best
+# for pod lockstep) — and COPY it in. No build-time fetch, no first-cold-render fetch.
+# verify_nodes.py still asserts it landed. The train_log/ dir already exists from the
+# git clone above (it holds the pack's IFNet/RIFE arch code).
+COPY flownet.pkl /comfyui/custom_nodes/ComfyUI-VFI/rife/train_log/flownet.pkl
 
 # Build-time guard (mandatory — same rationale as the Pony image): assert all three
 # node SOURCES landed, their runtime deps import, and flownet.pkl is present. A silent

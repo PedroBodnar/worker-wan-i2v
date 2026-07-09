@@ -22,9 +22,12 @@ A thin layer on top of the official RunPod ComfyUI worker:
 - Installs VideoHelperSuite's Python deps explicitly (`opencv-python`,
   `imageio-ffmpeg`). NAG needs none; VFI's (`torch/torchvision/numpy/requests`) are in
   the base.
-- **Bakes the RIFE `flownet.pkl`** at build time via the pack's own `download_rife.py`
-  (the pack otherwise downloads it on first use — fragile on a cold, scale-to-zero
-  worker).
+- **Bakes the RIFE `flownet.pkl`** by committing the 24.6 MB file next to the Dockerfile
+  and `COPY`-ing it into the pack's `rife/train_log/` (the pack otherwise downloads it on
+  first use — fragile on a cold, scale-to-zero worker). Build try #1 tried the pack's own
+  `download_rife.py`, but the RunPod builder hangs on the HF Xet CDN redirect and the
+  build times out — so the download is removed and the file is shipped in the repo. It is
+  the exact `flownet.pkl` from the WAN 2.2 volume's ComfyUI-VFI pack (pod lockstep).
 - Runs `verify_nodes.py` at build time — asserts the three node sources landed, their
   runtime deps import, **and** `flownet.pkl` is present, and **fails the build**
   otherwise.
@@ -34,9 +37,11 @@ A thin layer on top of the official RunPod ComfyUI worker:
 **No models are baked into the image.** The ~55 GB of WAN weights stay on the volume;
 only node code (and the 24.6 MB flownet interpolation net) ship in the image.
 
-> **The four files in this dir must sit at the build repo's ROOT** (`Dockerfile`,
-> `extra_model_paths.yaml`, `verify_nodes.py`, and this `README.md` is reference only) —
-> RunPod builds from the GitHub repo root, not from this content repo.
+> **The build files in this dir must sit at the build repo's ROOT** (`Dockerfile`,
+> `extra_model_paths.yaml`, `verify_nodes.py`, and now `flownet.pkl` — 24.6 MB, `COPY`-ed
+> by the Dockerfile; this `README.md` is reference only) — RunPod builds from the GitHub
+> repo root, not from this content repo. Do **not** add a `.dockerignore` that excludes
+> `*.pkl`, or the flownet drops out of the build context and `verify_nodes.py` fails.
 
 ## How this differs from the Pony precedent
 
@@ -46,9 +51,9 @@ only node code (and the 24.6 MB flownet interpolation net) ship in the image.
   `api.comfy.org`; GACLove's ComfyUI-VFI is the pack whose `RIFEInterpolation` signature
   matches the pod graph (distinct from Fannovel16's registry pack, which exposes a
   different `RIFE VFI` node).
-- **flownet.pkl is baked**, because GACLove/ComfyUI-VFI resolves it from its own pack dir
-  / `folder_paths.models_dir` — **not** via `extra_model_paths`, so the volume mapping
-  cannot serve it.
+- **flownet.pkl is baked** (committed + `COPY`, not downloaded), because GACLove/ComfyUI-VFI
+  resolves it from its own pack dir / `folder_paths.models_dir` — **not** via
+  `extra_model_paths`, so the volume mapping cannot serve it.
 
 ### Why the build-time guard exists
 
