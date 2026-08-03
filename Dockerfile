@@ -17,15 +17,29 @@
 # of WAN weights stay on the volume.
 FROM runpod/worker-comfyui:5.8.6-base
 
-# --- NAG + VideoHelperSuite: both in the Comfy registry ---
+# --- VideoHelperSuite: from the Comfy registry (this one is the canonical pack) ---
 # comfy-node-install resolves a version compatible with the bundled ComfyUI and
-# surfaces install errors (comfy-cli hides them). NAG has no extra pip deps.
-RUN comfy-node-install comfyui-nag comfyui-videohelpersuite
+# surfaces install errors (comfy-cli hides them).
+RUN comfy-node-install comfyui-videohelpersuite
 
 # comfy-node-install copies node SOURCE but can silently skip Python deps (the exact
 # Pony failure: source present, deps missing, node dropped at runtime). Install
 # VideoHelperSuite's deps explicitly so VHS_VideoCombine can encode mp4.
 RUN pip install --no-cache-dir opencv-python imageio-ffmpeg
+
+# --- ComfyUI-NAG (git clone, pinned) — NOT the Comfy registry ---
+# The Phase-4 tracer (2026-07-09) proved the registry's `comfyui-nag` resolves to a
+# STALE FORK (AkshayLaghate/ComfyUI-NAG v1.0.0) that registers only `KSamplerWithNAG`
+# and `NAGCFGGuider` — it does NOT ship the `KSamplerWithNAG (Advanced)` node the 2.6
+# graph's low-noise sampler uses. Job failed at runtime with
+#   Node 'KSamplerWithNAG (Advanced)' not found. The custom node may not be installed.
+# The pod uses scottmudge/ComfyUI-NAG (properties.aux_id on the pod graph node), so
+# install THAT pack, pinned to the pod's commit for visual lockstep. It has no
+# requirements.txt / pyproject — its deps (torch/etc.) ship in the base image.
+RUN git clone https://github.com/scottmudge/ComfyUI-NAG \
+      /comfyui/custom_nodes/ComfyUI-NAG \
+  && git -C /comfyui/custom_nodes/ComfyUI-NAG \
+      checkout c6f27116a8259f5b501d498a09e51c82fa72e35f
 
 # --- ComfyUI-VFI (GACLove): NOT in the Comfy registry (api.comfy.org 404) ---
 # Must be git-cloned. This is the pack whose RIFEInterpolation signature matches the

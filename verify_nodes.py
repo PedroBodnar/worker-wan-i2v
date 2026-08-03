@@ -24,9 +24,14 @@ import sys
 CUSTOM_NODES = "/comfyui/custom_nodes"
 
 # class_type -> pack it comes from (for the error message).
-# These are exactly the non-core class_types the 2.6 canonical graph keeps.
+# These are exactly the non-core class_types the 2.6 canonical graph keeps — the exact
+# NODE_CLASS_MAPPINGS keys, quoted as they appear in the pack source. NB the NAG key is
+# the FULL "KSamplerWithNAG (Advanced)" string, not the substring "KSamplerWithNAG":
+# the Phase-4 tracer proved the registry fork (AkshayLaghate/ComfyUI-NAG) ships only
+# "KSamplerWithNAG" and NOT the advanced node, yet passed a substring check. Asserting
+# the exact advanced key makes a regression to the wrong NAG pack fail the build.
 REQUIRED = {
-    "KSamplerWithNAG": "ComfyUI-NAG",           # graph node "KSamplerWithNAG (Advanced)"
+    "KSamplerWithNAG (Advanced)": "ComfyUI-NAG (scottmudge, pinned)",
     "RIFEInterpolation": "ComfyUI-VFI (GACLove)",
     "VHS_VideoCombine": "ComfyUI-VideoHelperSuite",
 }
