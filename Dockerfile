@@ -65,6 +65,18 @@ RUN git clone --depth 1 https://github.com/GACLove/ComfyUI-VFI \
 # git clone above (it holds the pack's IFNet/RIFE arch code).
 COPY flownet.pkl /comfyui/custom_nodes/ComfyUI-VFI/rife/train_log/flownet.pkl
 
+# --- Patch the stock handler to RETURN VIDEO (Phase-4 tracer, 2026-08-03) ---
+# The 2.6 graph ends in VHS_VideoCombine, which ComfyUI reports under the "gifs" output
+# key. The stock worker-comfyui handler (through 5.8.6) harvests ONLY "images" and drops
+# every other key with a warning — so a fully-rendered clip came back as
+# {"images": [], "status": "success_no_images"}: mp4 written on the worker, never
+# returned (the S3 branch is inside the images loop too, so plan-B didn't help either).
+# patch_handler.py feeds "gifs" through the SAME per-file body as images, so the mp4
+# returns inline as base64. It fails the build if the base image's handler no longer
+# matches its anchors (same fail-loud contract as verify_nodes.py).
+COPY patch_handler.py /tmp/patch_handler.py
+RUN python /tmp/patch_handler.py
+
 # Build-time guard (mandatory — same rationale as the Pony image): assert all three
 # node SOURCES landed, their runtime deps import, and flownet.pkl is present. A silent
 # install failure must fail THIS build, not every render job.
